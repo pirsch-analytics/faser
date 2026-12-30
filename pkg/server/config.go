@@ -37,7 +37,7 @@ type Server struct {
 	TLSKey       string
 }
 
-// LoadConfig loadsd the configuration from environment variables.
+// LoadConfig loads the configuration from environment variables.
 func LoadConfig() {
 	cacheDir := os.Getenv("FASER_CACHE_DIR")
 	cacheMaxAge, _ := strconv.Atoi(os.Getenv("FASER_CACHE_MAX_AGE"))
@@ -67,8 +67,9 @@ func LoadConfig() {
 		defaultFaviconDir = "static"
 	}
 
+	// must be larger than the time it takes to look up a favicon
 	if writeTimeout <= 0 {
-		writeTimeout = 5
+		writeTimeout = 15
 	}
 
 	if readTimeout <= 0 {

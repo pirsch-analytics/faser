@@ -1,12 +1,22 @@
 package favicon
 
 import (
-	"github.com/emvi/logbuch"
-	"github.com/pirsch-analytics/faser/pkg/server"
+	"context"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
+
+	"github.com/emvi/logbuch"
+	"github.com/pirsch-analytics/faser/pkg/server"
+)
+
+const (
+	lookupTimeout       = 10 * time.Second
+	cacheControl        = "public, max-age=604800"
+	cacheControlDefault = "public, max-age=3600"
 )
 
 // ServeFavicon looks up a favicon and serves the file in the desired dimensions if possible or the default icon otherwise.
@@ -14,7 +24,7 @@ func ServeFavicon(w http.ResponseWriter, r *http.Request) {
 	hostname := getHostname(r.URL.Query().Get("url"))
 	sizeParam := strings.TrimSpace(r.URL.Query().Get("size"))
 	fallback := strings.TrimSpace(r.URL.Query().Get("fallback"))
-	setResponseHeaders(w, hostname)
+	setSecurityHeaders(w)
 
 	if hostname == "" {
 		serveDefaultFavicon(w, r, fallback)
@@ -25,30 +35,44 @@ func ServeFavicon(w http.ResponseWriter, r *http.Request) {
 
 	if sizeParam != "" {
 		size, _ = strconv.Atoi(sizeParam)
+		size = max(size, 0)
 	}
 
-	filename := faviconCache.find(hostname, size)
+	// don't cancel the lookup if the client disconnects, as the result is cached for other requests
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), lookupTimeout)
+	defer cancel()
+	filename := faviconCache.find(ctx, hostname, size)
 
 	if filename == "" {
 		serveDefaultFavicon(w, r, fallback)
 		return
 	}
 
+	w.Header().Set("Cache-Control", cacheControl)
 	http.ServeFile(w, r, filepath.Join(server.Config().Cache.Dir, hostname, filename))
 }
 
-func setResponseHeaders(w http.ResponseWriter, etag string) {
-	w.Header().Add("Permissions-Policy", "interest-cohort=()")
-	w.Header().Add("Cache-Control", "max-age=31536000")
-	w.Header().Add("ETag", etag)
+func setSecurityHeaders(w http.ResponseWriter) {
+	w.Header().Set("Permissions-Policy", "interest-cohort=()")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+
+	// icons (especially SVGs) are untrusted content and must not execute scripts when opened directly
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
 }
 
 func serveDefaultFavicon(w http.ResponseWriter, r *http.Request, fallback string) {
-	if fallback == "" {
-		logbuch.Debug("Serving fallback icon", logbuch.Fields{"path": filepath.Join(server.Config().Cache.DefaultFaviconDir, server.Config().Cache.DefaultFavicon)})
-		http.ServeFile(w, r, filepath.Join(server.Config().Cache.DefaultFaviconDir, server.Config().Cache.DefaultFavicon))
-	} else {
-		logbuch.Debug("Serving fallback icon", logbuch.Fields{"path": filepath.Join(server.Config().Cache.DefaultFaviconDir, filepath.Base(fallback))})
-		http.ServeFile(w, r, filepath.Join(server.Config().Cache.DefaultFaviconDir, filepath.Base(fallback)))
+	dir := server.Config().Cache.DefaultFaviconDir
+	path := filepath.Join(dir, server.Config().Cache.DefaultFavicon)
+
+	if fallback != "" {
+		fallbackPath := filepath.Join(dir, filepath.Base(fallback))
+
+		if fi, err := os.Stat(fallbackPath); err == nil && fi.Mode().IsRegular() && filepath.Dir(fallbackPath) == filepath.Clean(dir) {
+			path = fallbackPath
+		}
 	}
+
+	logbuch.Debug("Serving fallback icon", logbuch.Fields{"path": path})
+	w.Header().Set("Cache-Control", cacheControlDefault)
+	http.ServeFile(w, r, path)
 }

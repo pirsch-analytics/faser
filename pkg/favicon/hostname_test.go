@@ -11,6 +11,11 @@ func TestGetHostname(t *testing.T) {
 		"example",
 		"key words",
 		"",
+		"https://Example.COM.",
+		"http://../",
+		"..",
+		"http://[::1]/",
+		"http://exa%2fmple.com",
 	}
 	out := []string{
 		"example.com",
@@ -18,6 +23,11 @@ func TestGetHostname(t *testing.T) {
 		"example.com",
 		"www.example.com",
 		"example",
+		"",
+		"",
+		"example.com",
+		"",
+		"",
 		"",
 		"",
 	}

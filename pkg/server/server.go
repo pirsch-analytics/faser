@@ -2,11 +2,14 @@ package server
 
 import (
 	"context"
-	"github.com/emvi/logbuch"
+	"errors"
 	"net/http"
 	"os"
 	"os/signal"
+	"syscall"
 	"time"
+
+	"github.com/emvi/logbuch"
 )
 
 // Start starts the server for given router and calls the function to gracefully shut down the server.
@@ -22,11 +25,12 @@ func Start(handler http.Handler, shutdown func()) {
 		Addr:         cfg.Server.Host,
 		WriteTimeout: time.Duration(cfg.Server.WriteTimeout) * time.Second,
 		ReadTimeout:  time.Duration(cfg.Server.ReadTimeout) * time.Second,
+		IdleTimeout:  time.Minute,
 	}
 
 	go func() {
-		sigint := make(chan os.Signal)
-		signal.Notify(sigint, os.Interrupt)
+		sigint := make(chan os.Signal, 1)
+		signal.Notify(sigint, os.Interrupt, syscall.SIGTERM)
 		<-sigint
 		logbuch.Info("Shutting down server...")
 
@@ -34,7 +38,8 @@ func Start(handler http.Handler, shutdown func()) {
 			shutdown()
 		}
 
-		ctx, _ := context.WithTimeout(context.Background(), time.Second*30)
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second*30)
+		defer cancel()
 
 		if err := s.Shutdown(ctx); err != nil {
 			logbuch.Fatal("Error shutting down server gracefully", logbuch.Fields{"err": err})
@@ -44,11 +49,11 @@ func Start(handler http.Handler, shutdown func()) {
 	if cfg.Server.TLS {
 		logbuch.Info("TLS enabled")
 
-		if err := s.ListenAndServeTLS(cfg.Server.TLSCert, cfg.Server.TLSKey); err != nil && err != http.ErrServerClosed {
+		if err := s.ListenAndServeTLS(cfg.Server.TLSCert, cfg.Server.TLSKey); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logbuch.Fatal(err.Error())
 		}
 	} else {
-		if err := s.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		if err := s.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logbuch.Fatal(err.Error())
 		}
 	}

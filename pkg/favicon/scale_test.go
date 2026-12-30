@@ -1,6 +1,7 @@
 package favicon
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -34,7 +35,7 @@ func TestScale(t *testing.T) {
 			}
 		}
 
-		if filename := scale("hostname", f, 16); filename != getFilenameForSize(f, 16) {
+		if filename := scale(context.Background(), "hostname", f, 16); filename != getFilenameForSize(f, 16) {
 			t.Fatalf("File must have been rescaled, but was: %v", filename)
 		}
 

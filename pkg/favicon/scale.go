@@ -1,15 +1,20 @@
 package favicon
 
 import (
+	"context"
 	"fmt"
-	"github.com/emvi/logbuch"
-	"github.com/pirsch-analytics/faser/pkg/server"
 	"os/exec"
 	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
+
+	"github.com/emvi/logbuch"
+	"github.com/pirsch-analytics/faser/pkg/server"
 )
+
+const scaleTimeout = 5 * time.Second
 
 var sizes = []int{
 	16,
@@ -20,18 +25,22 @@ var sizes = []int{
 	196,
 }
 
-func scale(hostname, filename string, size int) string {
+func scale(ctx context.Context, hostname, filename string, size int) string {
 	size = getValidSize(size)
 	dir := server.Config().Cache.Dir
 	srcPath := filepath.Join(dir, hostname, filename)
 	newFilename := getFilenameForSize(filename, size)
 	targetPath := filepath.Join(dir, hostname, newFilename)
-	cmd := exec.Command("magick",
-		"convert",
-		srcPath,
+	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(filename)), ".")
+	ctx, cancel := context.WithTimeout(ctx, scaleTimeout)
+	defer cancel()
+
+	// explicitly set the input and output format, so that ImageMagick doesn't guess it from the (untrusted) content
+	cmd := exec.CommandContext(ctx, "magick",
+		ext+":"+srcPath,
 		"-resize",
 		fmt.Sprintf("%dx%d>", size, size),
-		targetPath)
+		ext+":"+targetPath)
 	stdout, err := cmd.CombinedOutput()
 
 	if err != nil {
@@ -55,7 +64,8 @@ func getFilenameForSize(filename string, size int) string {
 }
 
 func scalableType(ext string) bool {
-	return ext == ".ico" || ext == ".png" || ext == ".gif" || ext == ".jpg" || ext == ".jpeg"
+	ext = strings.ToLower(ext)
+	return ext == ".ico" || ext == ".png" || ext == ".gif" || ext == ".jpg" || ext == ".jpeg" || ext == ".webp" || ext == ".bmp"
 }
 
 func getValidSize(size int) int {

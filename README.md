@@ -19,7 +19,7 @@ Please see the docker-compose.yml example below for reference. You can set the f
 | FASER_CORS_LOG_LEVEL       | debug, info                                                                 |
 | FASER_CORS_ORIGINS         | Sets the allowed origins (`*` by default).                                  |
 | FASER_SERVER_HOST          | Sets the host ip:port (`:8080` by default).                                 |
-| FASER_SERVER_WRITE_TIMEOUT | Sets the HTTP write timeout in seconds (5 by default).                      |
+| FASER_SERVER_WRITE_TIMEOUT | Sets the HTTP write timeout in seconds (15 by default).                     |
 | FASER_SERVER_READ_TIMEOUT  | Sets the HTTP read timeout in seconds (5 by default).                       |
 | FASER_SERVER_TLS           | true, false                                                                 |
 | FASER_SERVER_TLS_CERT      | Path for the TLS certificate.                                               |

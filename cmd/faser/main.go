@@ -20,7 +20,7 @@ func main() {
 		AllowedOrigins:   origins,
 		AllowedMethods:   []string{http.MethodGet},
 		AllowedHeaders:   []string{"*"},
-		AllowCredentials: true,
+		AllowCredentials: false,
 		Debug:            cfg.Cors.LogLevel == "debug",
 	}))
 	router.MethodFunc(http.MethodGet, "/", favicon.ServeFavicon)

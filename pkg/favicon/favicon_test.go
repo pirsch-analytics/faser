@@ -1,9 +1,11 @@
 package favicon
 
 import (
-	"golang.org/x/net/html"
+	"net"
 	"strings"
 	"testing"
+
+	"golang.org/x/net/html"
 )
 
 const (
@@ -79,50 +81,34 @@ func TestFindLinkIconNodes(t *testing.T) {
 	}
 }
 
-func TestGetFaviconURL(t *testing.T) {
-	in := []string{
-		"favicon.ico",
-		"favicon.ico?query=params&and=more",
-		"some/path/favicon.ico",
-		"http://hostname.com/some/path/favicon.ico",
-		"https://hostname.com/some/path/favicon.ico",
+func TestDetectIconExt(t *testing.T) {
+	in := [][]byte{
+		{0, 0, 1, 0, 1, 0},
+		[]byte("\x89PNG\r\n\x1a\n0000"),
+		[]byte("GIF89a0000"),
+		[]byte("<?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"),
+		[]byte("<!DOCTYPE html><html><head></head></html>"),
+		{},
 	}
-	out := []string{
-		"http://hostname.com/favicon.ico",
-		"http://hostname.com/favicon.ico?query=params&and=more",
-		"http://hostname.com/some/path/favicon.ico",
-		"http://hostname.com/some/path/favicon.ico",
-		"https://hostname.com/some/path/favicon.ico",
-	}
+	out := []string{".ico", ".png", ".gif", ".svg", "", ""}
 
-	for i, url := range in {
-		if o := getFaviconURL(url, "hostname.com"); o != out[i] {
-			t.Fatalf("Expected '%v' for '%v' but was '%v'", out[i], url, o)
+	for i, data := range in {
+		if ext := detectIconExt(data); ext != out[i] {
+			t.Fatalf("Expected '%v' for input %d but was '%v'", out[i], i, ext)
 		}
 	}
 }
 
-func TestGetFaviconFilename(t *testing.T) {
-	in := []string{
-		"favicon.ico",
-		"favicon.ico?query=params&and=more",
-		"some/path/favicon.ico",
-		"hostname.com/some/path/favicon.ico",
-		"http://hostname.com/some/path/favicon.ico",
-		"https://hostname.com/some/path/favicon.ico",
-	}
-	out := []string{
-		"favicon.ico",
-		"favicon.ico",
-		"favicon.ico",
-		"favicon.ico",
-		"favicon.ico",
-		"favicon.ico",
+func TestIsPublicIP(t *testing.T) {
+	for _, ip := range []string{"127.0.0.1", "10.0.0.1", "192.168.1.1", "169.254.169.254", "::1", "fd00::1", "0.0.0.0", "100.64.0.1"} {
+		if isPublicIP(net.ParseIP(ip)) {
+			t.Fatalf("IP %s must not be public", ip)
+		}
 	}
 
-	for i, url := range in {
-		if o := getFaviconFilename(url); o != out[i] {
-			t.Fatalf("Expected '%v' for '%v' but was '%v'", out[i], url, o)
+	for _, ip := range []string{"1.1.1.1", "2606:4700:4700::1111"} {
+		if !isPublicIP(net.ParseIP(ip)) {
+			t.Fatalf("IP %s must be public", ip)
 		}
 	}
 }

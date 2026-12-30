@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.9.0
+
+* fixed loading favicons from websites that redirect to another host or use relative links
+* fixed race condition in cache
+* fixed path traversal for the `url` and `fallback` parameters
+* added SSRF protection (private and reserved IPs are no longer requested)
+* added request timeouts, size limits and a User-Agent for outgoing requests
+* added content type detection for downloaded icons
+* the unscaled icon is now served if scaling fails
+* failed lookups are now only cached for one hour, and fallback icons for one hour in the browser
+* the default write timeout is now 15 seconds
+* upgraded to Go version 1.27.5
+* updated dependencies
+
 ## 1.8.0
 
 * upgraded to Go version 1.27
